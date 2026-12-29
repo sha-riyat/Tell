@@ -1,0 +1,53 @@
+name: CI & Release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-and-test:
+    name: Windows x64 (MSVC)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust Stable Toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo Registry & Build
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check Formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy Lints
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Run Unit & Integration Tests
+        run: cargo test --release
+
+      - name: Build Release Binary
+        run: cargo build --release
+
+      - name: Package Portable Artifact & SHA-256
+        shell: pwsh
+        run: |
+          Copy-Item target/release/tell.exe tell-windows-x64.exe
+          $hash = (Get-FileHash tell-windows-x64.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  tell-windows-x64.exe" | Out-File -Encoding ascii tell-windows-x64.exe.sha256
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tell-windows-x64
+          path: |
+            tell-windows-x64.exe
+            tell-windows-x64.exe.sha256
