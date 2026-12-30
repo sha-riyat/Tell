@@ -134,10 +134,9 @@ fn run_engine_worker(
                 let lang = resolve_lang(&cfg.primary_language);
                 if !crate::models::downloader::is_language_cached(&paths.models_dir, lang) {
                     overlay.show_downloading(lang.badge, 1);
-                    let res =
-                        ensure_language_pack_ready(&paths.models_dir, lang, |pct| {
-                            overlay.show_downloading(lang.badge, pct);
-                        });
+                    let res = ensure_language_pack_ready(&paths.models_dir, lang, |pct| {
+                        overlay.show_downloading(lang.badge, pct);
+                    });
                     if res.is_ok() {
                         overlay.finish_with_phase(Tx48Phase::Committing { word_count: 0 });
                     } else {
@@ -336,8 +335,8 @@ fn run_live_dictation_session(
         // 2. Receive next ~20ms WASAPI 16 kHz audio chunk
         match pcm_rx.recv_timeout(Duration::from_millis(20)) {
             Ok(chunk) => {
-                let rms = (chunk.iter().map(|s| s * s).sum::<f32>() / chunk.len().max(1) as f32)
-                    .sqrt();
+                let rms =
+                    (chunk.iter().map(|s| s * s).sum::<f32>() / chunk.len().max(1) as f32).sqrt();
                 if rms > 0.012 {
                     last_voice_activity = Instant::now();
                     if in_vad_pause {
@@ -413,10 +412,10 @@ fn run_live_dictation_session(
                     }
                 }
             }
-            tinyasr::Event::Replace(words) => {
-                if !hands_free && cfg.auto_paragraphs && target.profile == AppProfile::Text {
-                    replaced_full = Some(join_tinyasr_words(&words));
-                }
+            tinyasr::Event::Replace(words)
+                if !hands_free && cfg.auto_paragraphs && target.profile == AppProfile::Text =>
+            {
+                replaced_full = Some(join_tinyasr_words(&words));
             }
             _ => {}
         }

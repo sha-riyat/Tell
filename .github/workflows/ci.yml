@@ -26,13 +26,13 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Check Formatting
-        run: cargo fmt --all -- --check
+        run: cargo fmt --package tell -- --check
 
       - name: Run Clippy Lints
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --package tell --all-targets -- -D warnings
 
       - name: Run Unit & Integration Tests
-        run: cargo test --release
+        run: cargo test --release --package tell
 
       - name: Build Release Binary
         run: cargo build --release

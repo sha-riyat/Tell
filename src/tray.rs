@@ -5,7 +5,7 @@ use std::path::Path;
 use windows::Win32::Foundation::{HWND, POINT};
 use windows::Win32::Graphics::Gdi::{CreateBitmap, DeleteObject};
 use windows::Win32::UI::Shell::{
-     NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NOTIFYICONDATAW, Shell_NotifyIconW,
+    NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NOTIFYICONDATAW, Shell_NotifyIconW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreateIconIndirect, CreatePopupMenu, DestroyIcon, DestroyMenu, GetCursorPos,
@@ -56,7 +56,10 @@ impl SystemTray {
             hIcon: icon,
             ..Default::default()
         };
-        write_tip(&mut nid.szTip, &format!("Tell TX-48 · {active_badge} (Ctrl+Win)"));
+        write_tip(
+            &mut nid.szTip,
+            &format!("Tell TX-48 · {active_badge} (Ctrl+Win)"),
+        );
 
         unsafe {
             if !Shell_NotifyIconW(NIM_ADD, &nid).as_bool() {
@@ -67,11 +70,7 @@ impl SystemTray {
         Ok(Self { hwnd, icon })
     }
 
-    pub fn show_context_menu(
-        &self,
-        cfg: &AppConfig,
-        models_dir: &Path,
-    ) -> Option<TrayAction> {
+    pub fn show_context_menu(&self, cfg: &AppConfig, models_dir: &Path) -> Option<TrayAction> {
         unsafe {
             let menu = CreatePopupMenu().ok()?;
 
@@ -111,14 +110,14 @@ impl SystemTray {
                         let entry = &LANGUAGES[idx];
                         let cached = is_language_cached(models_dir, entry);
                         let is_active = cfg.primary_language.eq_ignore_ascii_case(entry.code);
-                        let status_tag = if cached {
-                            "prêt"
-                        } else {
-                            "télécharger"
-                        };
+                        let status_tag = if cached { "prêt" } else { "télécharger" };
                         let item_str = format!(
                             "{} [{}] — {} (~{} Mo, {})",
-                            entry.display_name, entry.badge, entry.pack_id, entry.approx_mb, status_tag
+                            entry.display_name,
+                            entry.badge,
+                            entry.pack_id,
+                            entry.approx_mb,
+                            status_tag
                         );
                         let item_w = to_wide(&item_str);
                         let flags = if is_active {
@@ -126,7 +125,8 @@ impl SystemTray {
                         } else {
                             MF_STRING | MF_UNCHECKED
                         };
-                        let _ = AppendMenuW(sub, flags, CMD_LANG_BASE + idx, PCWSTR(item_w.as_ptr()));
+                        let _ =
+                            AppendMenuW(sub, flags, CMD_LANG_BASE + idx, PCWSTR(item_w.as_ptr()));
                     }
                     let gt_w = to_wide(group_title);
                     let _ = AppendMenuW(lang_root, MF_POPUP, sub.0 as usize, PCWSTR(gt_w.as_ptr()));
@@ -170,7 +170,12 @@ impl SystemTray {
                     let _ = AppendMenuW(mem_menu, flags, id, PCWSTR(w.as_ptr()));
                 }
                 let mem_title = to_wide("Gestion RAM & Hibernation");
-                let _ = AppendMenuW(menu, MF_POPUP, mem_menu.0 as usize, PCWSTR(mem_title.as_ptr()));
+                let _ = AppendMenuW(
+                    menu,
+                    MF_POPUP,
+                    mem_menu.0 as usize,
+                    PCWSTR(mem_title.as_ptr()),
+                );
             }
 
             // Position Submenu
@@ -198,7 +203,12 @@ impl SystemTray {
                     PCWSTR(bc.as_ptr()),
                 );
                 let pos_title = to_wide("Position du module TX-48");
-                let _ = AppendMenuW(menu, MF_POPUP, pos_menu.0 as usize, PCWSTR(pos_title.as_ptr()));
+                let _ = AppendMenuW(
+                    menu,
+                    MF_POPUP,
+                    pos_menu.0 as usize,
+                    PCWSTR(pos_title.as_ptr()),
+                );
             }
 
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
@@ -235,13 +245,15 @@ impl SystemTray {
                 CMD_MEM_ZERO => Some(TrayAction::SetMemoryPolicy(MemoryPolicy::ZeroRam)),
                 CMD_MEM_WARM => Some(TrayAction::SetMemoryPolicy(MemoryPolicy::AlwaysWarm)),
                 CMD_POS_BOTTOM_RIGHT => Some(TrayAction::ResetPosition(OverlayAnchor::BottomRight)),
-                CMD_POS_BOTTOM_CENTER => Some(TrayAction::ResetPosition(OverlayAnchor::BottomCenter)),
+                CMD_POS_BOTTOM_CENTER => {
+                    Some(TrayAction::ResetPosition(OverlayAnchor::BottomCenter))
+                }
                 CMD_OPEN_CONFIG => Some(TrayAction::OpenConfigFile),
                 CMD_OPEN_DICT => Some(TrayAction::OpenDictionaryFile),
                 CMD_QUIT => Some(TrayAction::Quit),
-                id if id >= CMD_LANG_BASE && (id - CMD_LANG_BASE) < LANGUAGES.len() => {
-                    Some(TrayAction::SelectLanguage(LANGUAGES[id - CMD_LANG_BASE].code))
-                }
+                id if id >= CMD_LANG_BASE && (id - CMD_LANG_BASE) < LANGUAGES.len() => Some(
+                    TrayAction::SelectLanguage(LANGUAGES[id - CMD_LANG_BASE].code),
+                ),
                 _ => None,
             }
         }
@@ -300,13 +312,7 @@ fn create_tx48_tray_icon() -> Result<HICON, String> {
 
     let mask_bytes = [0u8; 32];
     unsafe {
-        let hbm_color = CreateBitmap(
-            w as i32,
-            h as i32,
-            1,
-            32,
-            Some(bgra.as_ptr().cast()),
-        );
+        let hbm_color = CreateBitmap(w as i32, h as i32, 1, 32, Some(bgra.as_ptr().cast()));
         let hbm_mask = CreateBitmap(w as i32, h as i32, 1, 1, Some(mask_bytes.as_ptr().cast()));
         let info = ICONINFO {
             fIcon: true.into(),

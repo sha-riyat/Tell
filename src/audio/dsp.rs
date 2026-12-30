@@ -268,8 +268,8 @@ impl AudioDspPipeline {
         // Gentle rescue AGC ONLY if microphone level is extremely quiet (< -30 dBFS)
         let new_samples = &mut out_16k[start_idx..];
         if !new_samples.is_empty() {
-            let rms = (new_samples.iter().map(|x| x * x).sum::<f32>() / new_samples.len() as f32)
-                .sqrt();
+            let rms =
+                (new_samples.iter().map(|x| x * x).sum::<f32>() / new_samples.len() as f32).sqrt();
             let desired_gain = if rms > 0.002 && rms < 0.035 {
                 (0.08 / rms).clamp(1.0, 3.2)
             } else {
@@ -347,7 +347,10 @@ mod tests {
         let rms_440 = (out_440[1000..].iter().map(|x| x * x).sum::<f32>()
             / (out_440.len() - 1000) as f32)
             .sqrt();
-        assert!(rms_440 > 0.30, "440 Hz speech formant must pass unattenuated");
+        assert!(
+            rms_440 > 0.30,
+            "440 Hz speech formant must pass unattenuated"
+        );
 
         // Column 4 (470 Hz) must dominate over Column 13 (6500 Hz)
         assert!(spec_mid[4] > spec_mid[13] + 0.35);

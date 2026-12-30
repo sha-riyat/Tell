@@ -1,7 +1,6 @@
 use windows::Win32::Foundation::{CloseHandle, HWND};
 use windows::Win32::System::Threading::{
-    OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
-    QueryFullProcessImageNameW,
+    OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId,
@@ -130,11 +129,7 @@ pub fn probe_foreground_window() -> ForegroundContext {
                 && size > 0
             {
                 let full = String::from_utf16_lossy(&path_buf[..size as usize]);
-                exe_name = full
-                    .rsplit(['\\', '/'])
-                    .next()
-                    .unwrap_or(&full)
-                    .to_string();
+                exe_name = full.rsplit(['\\', '/']).next().unwrap_or(&full).to_string();
             }
             let _ = CloseHandle(proc_handle);
         }

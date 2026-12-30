@@ -22,7 +22,9 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
-use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::Foundation::{
+    ERROR_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, WPARAM,
+};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::HiDpi::{
@@ -214,7 +216,9 @@ fn main() {
                             overlay_ctrl.flash_language_swap(badge);
                         }
                         TrayAction::OpenConfigFile => open_file_in_shell(&paths.config_file),
-                        TrayAction::OpenDictionaryFile => open_file_in_shell(&paths.dictionary_file),
+                        TrayAction::OpenDictionaryFile => {
+                            open_file_in_shell(&paths.dictionary_file)
+                        }
                         TrayAction::Quit => {
                             running = false;
                         }

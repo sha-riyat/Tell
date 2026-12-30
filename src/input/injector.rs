@@ -142,7 +142,8 @@ fn stealth_clipboard_paste(text: &str) -> bool {
         }
 
         // 3. Apply Microsoft official Win+V & Cloud Clipboard exclusion markers!
-        let fmt_exclude = RegisterClipboardFormatW(w!("ExcludeClipboardContentFromMonitorProcessing"));
+        let fmt_exclude =
+            RegisterClipboardFormatW(w!("ExcludeClipboardContentFromMonitorProcessing"));
         let fmt_history = RegisterClipboardFormatW(w!("CanIncludeInClipboardHistory"));
         let fmt_cloud = RegisterClipboardFormatW(w!("CanUploadToCloudClipboard"));
         let zero_dword = 0u32.to_ne_bytes();

@@ -12,10 +12,11 @@ use windows::Win32::Graphics::Direct2D::Common::{
     D2D_POINT_2F, D2D_RECT_F, D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_PIXEL_FORMAT,
 };
 use windows::Win32::Graphics::Direct2D::{
-    D2D1_ANTIALIAS_MODE_ALIASED, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
-    D2D1_BITMAP_OPTIONS_TARGET, D2D1_BITMAP_PROPERTIES1, D2D1_DEVICE_CONTEXT_OPTIONS_NONE,
-    D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_ROUNDED_RECT, D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE,
-    D2D1CreateFactory, ID2D1DeviceContext, ID2D1Factory1, ID2D1SolidColorBrush,
+    D2D1_ANTIALIAS_MODE_ALIASED, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+    D2D1_BITMAP_OPTIONS_CANNOT_DRAW, D2D1_BITMAP_OPTIONS_TARGET, D2D1_BITMAP_PROPERTIES1,
+    D2D1_DEVICE_CONTEXT_OPTIONS_NONE, D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_ROUNDED_RECT,
+    D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE, D2D1CreateFactory, ID2D1DeviceContext, ID2D1Factory1,
+    ID2D1SolidColorBrush,
 };
 use windows::Win32::Graphics::Direct3D::{
     D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP, D3D_FEATURE_LEVEL_11_0,
@@ -71,12 +72,14 @@ pub enum OverlayUiEvent {
     AltClickedLanguageBadge,
 }
 
+type AnchorConfigState = (OverlayAnchor, Option<i32>, Option<i32>);
+
 #[derive(Clone)]
 pub struct OverlayControl {
     shared: Arc<Mutex<Tx48State>>,
     wake_event: isize,
     visible_flag: Arc<AtomicBool>,
-    anchor_cfg: Arc<Mutex<(OverlayAnchor, Option<i32>, Option<i32>)>>,
+    anchor_cfg: Arc<Mutex<AnchorConfigState>>,
     reposition_needed: Arc<AtomicBool>,
 }
 
@@ -229,7 +232,7 @@ unsafe fn run_overlay_thread(
     shared: Arc<Mutex<Tx48State>>,
     visible_flag: Arc<AtomicBool>,
     reposition_needed: Arc<AtomicBool>,
-    anchor_cfg: Arc<Mutex<(OverlayAnchor, Option<i32>, Option<i32>)>>,
+    anchor_cfg: Arc<Mutex<AnchorConfigState>>,
     spectrum: Arc<AtomicSpectrum14>,
 ) -> Result<(), String> {
     unsafe {
@@ -343,16 +346,20 @@ unsafe fn position_desk_module(
     hwnd: HWND,
     phys_w: i32,
     phys_h: i32,
-    anchor_cfg: &Mutex<(OverlayAnchor, Option<i32>, Option<i32>)>,
+    anchor_cfg: &Mutex<AnchorConfigState>,
 ) {
     unsafe {
-        let (anchor, cx, cy) = anchor_cfg
-            .lock()
-            .map(|g| *g)
-            .unwrap_or((OverlayAnchor::BottomRight, None, None));
+        let (anchor, cx, cy) =
+            anchor_cfg
+                .lock()
+                .map(|g| *g)
+                .unwrap_or((OverlayAnchor::BottomRight, None, None));
 
         let fg = GetForegroundWindow();
-        let hmon = MonitorFromWindow(if fg.0.is_null() { hwnd } else { fg }, MONITOR_DEFAULTTONEAREST);
+        let hmon = MonitorFromWindow(
+            if fg.0.is_null() { hwnd } else { fg },
+            MONITOR_DEFAULTTONEAREST,
+        );
         let mut mi = MONITORINFO {
             cbSize: std::mem::size_of::<MONITORINFO>() as u32,
             ..Default::default()
@@ -449,7 +456,9 @@ impl Direct2dPipeline {
                 .CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE)
                 .map_err(|e| format!("CreateDeviceContext: {e}"))?;
 
-            let adapter = dxgi_dev.GetAdapter().map_err(|e| format!("GetAdapter: {e}"))?;
+            let adapter = dxgi_dev
+                .GetAdapter()
+                .map_err(|e| format!("GetAdapter: {e}"))?;
             let dxgi_factory: IDXGIFactory2 = adapter
                 .GetParent()
                 .map_err(|e| format!("IDXGIFactory2: {e}"))?;
@@ -554,27 +563,41 @@ impl Direct2dPipeline {
                 let spread = i as f32 * 1.4;
                 let alpha = 0.055 * (5 - i) as f32;
                 self.brush.SetColor(&rgba(0.0, 0.0, 0.0, alpha));
-                self.ctx.FillRoundedRectangle(&D2D1_ROUNDED_RECT {
-                    rect: rect_f(x0 - spread, y0 - spread * 0.5 + 2.5, x0 + w + spread, y0 + h + spread + 2.5),
-                    radiusX: 5.0 + spread * 0.5,
-                    radiusY: 5.0 + spread * 0.5,
-                }, &self.brush);
+                self.ctx.FillRoundedRectangle(
+                    &D2D1_ROUNDED_RECT {
+                        rect: rect_f(
+                            x0 - spread,
+                            y0 - spread * 0.5 + 2.5,
+                            x0 + w + spread,
+                            y0 + h + spread + 2.5,
+                        ),
+                        radiusX: 5.0 + spread * 0.5,
+                        radiusY: 5.0 + spread * 0.5,
+                    },
+                    &self.brush,
+                );
             }
 
             // 2. Outer 1px Dark Ink Perimeter (`#050506`) + Main Obsidian CNC Body (`#131416`)
             self.brush.SetColor(&hex_rgb(0x050506, 1.0));
-            self.ctx.FillRoundedRectangle(&D2D1_ROUNDED_RECT {
-                rect: rect_f(x0 - 1.0, y0 - 1.0, x0 + w + 1.0, y0 + h + 1.0),
-                radiusX: 5.0,
-                radiusY: 5.0,
-            }, &self.brush);
+            self.ctx.FillRoundedRectangle(
+                &D2D1_ROUNDED_RECT {
+                    rect: rect_f(x0 - 1.0, y0 - 1.0, x0 + w + 1.0, y0 + h + 1.0),
+                    radiusX: 5.0,
+                    radiusY: 5.0,
+                },
+                &self.brush,
+            );
 
             self.brush.SetColor(&hex_rgb(0x131416, 1.0));
-            self.ctx.FillRoundedRectangle(&D2D1_ROUNDED_RECT {
-                rect: rect_f(x0, y0, x0 + w, y0 + h),
-                radiusX: 4.0,
-                radiusY: 4.0,
-            }, &self.brush);
+            self.ctx.FillRoundedRectangle(
+                &D2D1_ROUNDED_RECT {
+                    rect: rect_f(x0, y0, x0 + w, y0 + h),
+                    radiusX: 4.0,
+                    radiusY: 4.0,
+                },
+                &self.brush,
+            );
 
             // 3. Inner 1px Specular Anodized Chamfer (`rgba(255,255,255,0.14)`) — pops against #000000 dark IDEs!
             self.brush.SetColor(&rgba(1.0, 1.0, 1.0, 0.14));
@@ -599,12 +622,19 @@ impl Direct2dPipeline {
             let well_h = 42.0;
 
             self.brush.SetColor(&hex_rgb(0x050608, 1.0));
-            self.ctx
-                .FillRectangle(&rect_f(well_x, well_y, well_x + well_w, well_y + well_h), &self.brush);
+            self.ctx.FillRectangle(
+                &rect_f(well_x, well_y, well_x + well_w, well_y + well_h),
+                &self.brush,
+            );
 
             self.brush.SetColor(&hex_rgb(0x000000, 0.9));
             self.ctx.DrawRectangle(
-                &rect_f(well_x + 0.5, well_y + 0.5, well_x + well_w - 0.5, well_y + well_h - 0.5),
+                &rect_f(
+                    well_x + 0.5,
+                    well_y + 0.5,
+                    well_x + well_w - 0.5,
+                    well_y + well_h - 0.5,
+                ),
                 &self.brush,
                 1.0,
                 None,
@@ -612,7 +642,12 @@ impl Direct2dPipeline {
             // Bottom 1px smoked-glass rim catchlight
             self.brush.SetColor(&rgba(1.0, 1.0, 1.0, 0.09));
             self.ctx.FillRectangle(
-                &rect_f(well_x + 1.0, well_y + well_h - 1.0, well_x + well_w - 1.0, well_y + well_h),
+                &rect_f(
+                    well_x + 1.0,
+                    well_y + well_h - 1.0,
+                    well_x + well_w - 1.0,
+                    well_y + well_h,
+                ),
                 &self.brush,
             );
 
@@ -625,7 +660,12 @@ impl Direct2dPipeline {
             if st.sample_cell(0, 0) == CellPixel::EmeraldInvertBg {
                 self.brush.SetColor(&hex_rgb(0x00E070, 1.0));
                 self.ctx.FillRectangle(
-                    &rect_f(well_x + 1.0, well_y + 1.0, well_x + well_w - 1.0, well_y + well_h - 1.0),
+                    &rect_f(
+                        well_x + 1.0,
+                        well_y + 1.0,
+                        well_x + well_w - 1.0,
+                        well_y + well_h - 1.0,
+                    ),
                     &self.brush,
                 );
             } else {
@@ -636,38 +676,52 @@ impl Direct2dPipeline {
                         match st.sample_cell(c, r) {
                             CellPixel::DimGrid => {
                                 self.brush.SetColor(&rgba(1.0, 1.0, 1.0, 0.07));
-                                self.ctx
-                                    .FillRectangle(&rect_f(px + 1.0, py + 1.0, px + 2.0, py + 2.0), &self.brush);
+                                self.ctx.FillRectangle(
+                                    &rect_f(px + 1.0, py + 1.0, px + 2.0, py + 2.0),
+                                    &self.brush,
+                                );
                             }
                             CellPixel::CoolWhite => {
                                 self.brush.SetColor(&hex_rgb(0xF4F3EF, 1.0));
-                                self.ctx
-                                    .FillRectangle(&rect_f(px, py, px + 3.0, py + 3.0), &self.brush);
+                                self.ctx.FillRectangle(
+                                    &rect_f(px, py, px + 3.0, py + 3.0),
+                                    &self.brush,
+                                );
                             }
                             CellPixel::DitherWhite => {
                                 self.brush.SetColor(&rgba(0.95, 0.95, 0.93, 0.48));
-                                self.ctx
-                                    .FillRectangle(&rect_f(px, py, px + 3.0, py + 3.0), &self.brush);
+                                self.ctx.FillRectangle(
+                                    &rect_f(px, py, px + 3.0, py + 3.0),
+                                    &self.brush,
+                                );
                             }
                             CellPixel::SignalVermilion => {
                                 self.brush.SetColor(&hex_rgb(0xFF3B00, 1.0));
-                                self.ctx
-                                    .FillRectangle(&rect_f(px, py, px + 3.0, py + 3.0), &self.brush);
+                                self.ctx.FillRectangle(
+                                    &rect_f(px, py, px + 3.0, py + 3.0),
+                                    &self.brush,
+                                );
                             }
                             CellPixel::AmberVad => {
                                 self.brush.SetColor(&hex_rgb(0xFFB800, 1.0));
-                                self.ctx
-                                    .FillRectangle(&rect_f(px, py, px + 3.0, py + 3.0), &self.brush);
+                                self.ctx.FillRectangle(
+                                    &rect_f(px, py, px + 3.0, py + 3.0),
+                                    &self.brush,
+                                );
                             }
                             CellPixel::DecodeCyan => {
                                 self.brush.SetColor(&hex_rgb(0x00A8FF, 1.0));
-                                self.ctx
-                                    .FillRectangle(&rect_f(px, py, px + 3.0, py + 3.0), &self.brush);
+                                self.ctx.FillRectangle(
+                                    &rect_f(px, py, px + 3.0, py + 3.0),
+                                    &self.brush,
+                                );
                             }
                             CellPixel::EmeraldCommit | CellPixel::EmeraldInvertBg => {
                                 self.brush.SetColor(&hex_rgb(0x00E070, 1.0));
-                                self.ctx
-                                    .FillRectangle(&rect_f(px, py, px + 3.0, py + 3.0), &self.brush);
+                                self.ctx.FillRectangle(
+                                    &rect_f(px, py, px + 3.0, py + 3.0),
+                                    &self.brush,
+                                );
                             }
                         }
                     }
@@ -677,8 +731,10 @@ impl Direct2dPipeline {
             // 6. Vertical 1px Anodized Structural Divider + Right 3-Row Telemetry Compartment
             let div_x = well_x + well_w + 3.0;
             self.brush.SetColor(&hex_rgb(0x25272C, 1.0));
-            self.ctx
-                .FillRectangle(&rect_f(div_x, y0 + 4.0, div_x + 1.0, y0 + h - 4.0), &self.brush);
+            self.ctx.FillRectangle(
+                &rect_f(div_x, y0 + 4.0, div_x + 1.0, y0 + h - 4.0),
+                &self.brush,
+            );
 
             let tx_x = div_x + 5.0;
 
@@ -814,8 +870,14 @@ impl Direct2dPipeline {
         unsafe {
             let wide: Vec<u16> = text.encode_utf16().collect();
             self.brush.SetColor(&color);
-            self.ctx
-                .DrawText(&wide, format, &bounds, &self.brush, Default::default(), Default::default());
+            self.ctx.DrawText(
+                &wide,
+                format,
+                &bounds,
+                &self.brush,
+                Default::default(),
+                Default::default(),
+            );
         }
     }
 }

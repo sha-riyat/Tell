@@ -20,8 +20,7 @@ pub fn postprocess_utterance(raw: &str, opts: &PostProcessOptions<'_>) -> (Strin
     }
 
     // 1. Always sanitize non-breaking spaces coming from raw model tokens when in Code/Terminal
-    let mut text = trimmed
-        .replace(['\u{00A0}', '\u{202F}'], " ");
+    let mut text = trimmed.replace(['\u{00A0}', '\u{202F}'], " ");
 
     // 2. Voice snippet expansion (case-insensitive exact or inline phrase triggers)
     if !opts.snippets.is_empty() {
@@ -114,11 +113,7 @@ fn strip_disfluencies_and_stutters(input: &str, lang: &str) -> String {
         // Immediate single-word stutter deduplication (e.g. "on on", "teste teste"),
         // ignoring intentional grammar pairs like "nous nous" / "vous vous" in French!
         let intentional_pair = matches!(lower.as_str(), "nous" | "vous");
-        if !lower.is_empty()
-            && !intentional_pair
-            && lower == prev_norm
-            && lead.is_empty()
-        {
+        if !lower.is_empty() && !intentional_pair && lower == prev_norm && lead.is_empty() {
             // Transfer trailing punctuation to previous token if present
             if !trail.is_empty()
                 && let Some(last) = kept.last_mut()
@@ -193,8 +188,9 @@ fn space_french_high_punct(s: &str, mark: char) -> String {
             let prev = chars[i - 1];
             let next = chars.get(i + 1).copied();
             // Do not insert space inside "http://", "12:30", or repeated "!!" / "?!"
-            let is_colon_compound =
-                mark == ':' && (next == Some('/') || (prev.is_ascii_digit() && next.is_some_and(|n| n.is_ascii_digit())));
+            let is_colon_compound = mark == ':'
+                && (next == Some('/')
+                    || (prev.is_ascii_digit() && next.is_some_and(|n| n.is_ascii_digit())));
             if !is_colon_compound && prev.is_alphanumeric() {
                 res.push(' ');
             }
@@ -229,8 +225,16 @@ fn replace_case_insensitive_phrase(haystack: &str, trigger: &str, replacement: &
     while let Some(rel) = lower_h[cursor..].find(&lower_t) {
         let idx = cursor + rel;
         let end = idx + lower_t.len();
-        let left_ok = idx == 0 || !haystack[..idx].chars().next_back().is_some_and(|c| c.is_alphanumeric());
-        let right_ok = end == haystack.len() || !haystack[end..].chars().next().is_some_and(|c| c.is_alphanumeric());
+        let left_ok = idx == 0
+            || !haystack[..idx]
+                .chars()
+                .next_back()
+                .is_some_and(|c| c.is_alphanumeric());
+        let right_ok = end == haystack.len()
+            || !haystack[end..]
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_alphanumeric());
         if left_ok && right_ok {
             result.push_str(&haystack[cursor..idx]);
             result.push_str(replacement);
@@ -276,8 +280,10 @@ mod tests {
             prepend_space: false,
             snippets: &snippets,
         };
-        let (out, _) =
-            postprocess_utterance("nous nous connectons sur\u{00A0}http://localhost:8080?", &opts);
+        let (out, _) = postprocess_utterance(
+            "nous nous connectons sur\u{00A0}http://localhost:8080?",
+            &opts,
+        );
         assert!(!out.contains('\u{00A0}'));
         assert!(!out.contains('\u{202F}'));
         assert!(out.contains("Nous nous connectons"));

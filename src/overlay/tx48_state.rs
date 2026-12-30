@@ -134,7 +134,8 @@ impl Tx48State {
                 // Timer intentionally stays frozen on last spoken tenth of a second!
                 for c in 0..MATRIX_COLS {
                     self.col_heights[c] = 1.0 + (self.col_heights[c] - 1.0) * (-dt * 18.0).exp();
-                    self.peak_row[c] = (self.peak_row[c] - PEAK_GRAVITY_CELLS_PER_SEC * dt).max(0.0);
+                    self.peak_row[c] =
+                        (self.peak_row[c] - PEAK_GRAVITY_CELLS_PER_SEC * dt).max(0.0);
                 }
             }
             Tx48Phase::DecodingB4 | Tx48Phase::Downloading { .. } => {}
@@ -189,11 +190,9 @@ impl Tx48State {
                 }
             }
             Tx48Phase::VadArmed => {
-                let is_border = (row == 0
-                    || row == MATRIX_ROWS - 1
-                    || col == 0
-                    || col == MATRIX_COLS - 1)
-                    && ((row + col) % 2 == 0);
+                let is_border =
+                    (row == 0 || row == MATRIX_ROWS - 1 || col == 0 || col == MATRIX_COLS - 1)
+                        && ((row + col) % 2 == 0);
                 let mid = MATRIX_COLS / 2;
                 let is_pause_bar =
                     (col == mid - 2 || col == mid + 1) && (2..=MATRIX_ROWS - 3).contains(&row);

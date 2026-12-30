@@ -11,9 +11,9 @@ Thank you for your interest in contributing to **Tell**!
 ## Local Verification Before Opening a PR
 
 ```powershell
-cargo fmt --all -- --check
-cargo clippy --all-targets -- -D warnings
-cargo test --release
+cargo fmt --package tell -- --check
+cargo clippy --package tell --all-targets -- -D warnings
+cargo test --release --package tell
 cargo build --release
 ```
 

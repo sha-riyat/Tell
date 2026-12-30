@@ -5,10 +5,11 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 /// Memory lifecycle policy for TinyASR model weights.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MemoryPolicy {
     /// Keep warm during active bursts; release weights & trim OS working set after `hibernation_timeout_secs`.
+    #[default]
     Smart,
     /// Unload weights immediately after every dictation session (~5 MiB constant idle RAM).
     ZeroRam,
@@ -16,25 +17,14 @@ pub enum MemoryPolicy {
     AlwaysWarm,
 }
 
-impl Default for MemoryPolicy {
-    fn default() -> Self {
-        Self::Smart
-    }
-}
-
 /// Default anchor corner when no custom coordinates have been dragged by the user.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OverlayAnchor {
+    #[default]
     BottomRight,
     BottomCenter,
     Custom,
-}
-
-impl Default for OverlayAnchor {
-    fn default() -> Self {
-        Self::BottomRight
-    }
 }
 
 /// Global hotkey trigger chord configuration.
